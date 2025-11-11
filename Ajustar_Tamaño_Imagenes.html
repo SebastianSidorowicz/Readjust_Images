@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Preview y dimensiones de imagen</title>
+  <style>
+    :root{
+      --bg:#f6f8fa;
+      --card:#ffffff;
+      --accent:#0b79d0;
+      --muted:#6b7280;
+      --shadow: 0 6px 18px rgba(11,25,40,0.06);
+      --radius:12px;
+    }
+    body{
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg,#f3f6f9,var(--bg));
+      margin: 24px;
+      color:#0f172a;
+    }
+    .wrap{
+      max-width:1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 20px;
+      align-items:start;
+    }
+    .card{
+      background:var(--card);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      padding:16px;
+    }
+    h1{font-size:18px;margin:0 0 8px;}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;}
+    input[type="file"]{font-size:13px;}
+    .controls {display:flex;flex-direction:column;gap:10px;margin-top:8px;}
+    .row{display:flex;gap:8px;align-items:center;}
+    .row input[type="number"], .row input[type="text"], .row select {
+      padding:8px;border-radius:8px;border:1px solid #e6e9ef;font-size:13px;width:100%;
+    }
+    .preview-box{
+      height:420px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      border-radius:10px;
+      overflow:hidden;
+      background:linear-gradient(180deg,#ffffff,#f8fbff);
+      border:1px dashed #e6eef8;
+      position:relative;
+    }
+    .preview-box .img{
+      display:block;
+      max-width:100%;
+      max-height:100%;
+      width:auto;
+      height:auto;
+      transition:all .15s ease;
+    }
+    .meta{font-size:13px;color:#0f172a;}
+    .muted{color:var(--muted);font-size:13px;}
+    .stat{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .stat span{background:#f3f6fa;padding:8px;border-radius:8px;font-weight:600;font-size:13px;}
+    .small{font-size:12px;color:var(--muted)}
+    .footer-note{margin-top:10px;font-size:12px;color:var(--muted)}
+    button {background:var(--accent);color:white;padding:10px 12px;border-radius:8px;border:0;font-weight:600;cursor:pointer}
+    .controls-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .hint{font-size:12px;color:var(--muted);margin-top:6px}
+    @media (max-width:980px){
+      .wrap{grid-template-columns: 1fr; padding:0 10px;}
+      .preview-box{height:320px}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Sube o pega una URL de imagen</h1>
+      <div class="muted">Verás las dimensiones naturales y las dimensiones que ocupa en la página. Ajusta los controles para probar cómo se verá.</div>
+
+      <div style="margin-top:12px">
+        <label>Archivo (local)</label>
+        <input id="fileInput" type="file" accept="image/*">
+      </div>
+
+      <div style="margin-top:10px">
+        <label>Pegar URL</label>
+        <div class="row">
+          <input id="urlInput" type="text" placeholder="https://... (presiona Enter o clic en Cargar)">
+          <button id="loadUrl">Cargar</button>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="controls-grid">
+          <div>
+            <label>Ancho CSS (px) — vacío = auto</label>
+            <input id="cssWidth" type="number" min="1" placeholder="ej. 300">
+          </div>
+          <div>
+            <label>Alto CSS (px) — vacío = auto</label>
+            <input id="cssHeight" type="number" min="1" placeholder="ej. 200">
+          </div>
+        </div>
+
+        <div class="row">
+          <div style="flex:1">
+            <label>Anchura % del contenedor (1-100)</label>
+            <input id="pctWidth" type="number" min="1" max="100" placeholder="ej. 100">
+          </div>
+          <div style="width:140px">
+            <label>Object-fit</label>
+            <select id="fitSelect">
+              <option value="contain">contain</option>
+              <option value="cover">cover</option>
+              <option value="none">none</option>
+              <option value="scale-down">scale-down</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:space-between">
+          <div class="small">Mantener proporción natural: <input id="lockRatio" type="checkbox" checked style="transform:scale(1.1);margin-left:6px"></div>
+          <div><button id="resetBtn" type="button">Resetear</button></div>
+        </div>
+
+        <div class="hint">Tip: borra ancho/alto para dejar que la imagen use sus dimensiones naturales, o pon ancho para simular cómo se corta/escala según el object-fit.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h1>Previsualización</h1>
+
+      <div id="preview" class="preview-box">
+        <img id="imgPreview" class="img" alt="Preview de imagen" />
+      </div>
+
+      <div style="margin-top:12px" class="meta">
+        <div class="stat" id="stats">
+          <span id="natSize">N/D</span>
+          <span id="renderSize">N/D</span>
+          <span id="fileSize">N/D</span>
+          <span id="aspect">N/D</span>
+        </div>
+
+        <div style="margin-top:6px">
+          <div class="muted">Detalles:</div>
+          <div class="small" id="detailText">Carga una imagen para ver detalles (natural vs renderizado, tamaño, ratio).</div>
+        </div>
+
+        <div class="footer-note">Actualiza los controles y verás al instante cómo cambia el tamaño renderizado. Redimensiona la ventana para probar comportamiento responsivo.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Elementos
+    const fileInput = document.getElementById('fileInput');
+    const urlInput = document.getElementById('urlInput');
+    const loadUrl = document.getElementById('loadUrl');
+    const img = document.getElementById('imgPreview');
+    const natSize = document.getElementById('natSize');
+    const renderSize = document.getElementById('renderSize');
+    const fileSize = document.getElementById('fileSize');
+    const aspect = document.getElementById('aspect');
+    const detailText = document.getElementById('detailText');
+
+    const cssWidth = document.getElementById('cssWidth');
+    const cssHeight = document.getElementById('cssHeight');
+    const pctWidth = document.getElementById('pctWidth');
+    const fitSelect = document.getElementById('fitSelect');
+    const lockRatio = document.getElementById('lockRatio');
+    const resetBtn = document.getElementById('resetBtn');
+    const preview = document.getElementById('preview');
+
+    let lastNatural = {w:0,h:0};
+    let lastFileBytes = null;
+
+    // Helpers
+    function bytesToSize(bytes) {
+      if (!bytes && bytes !== 0) return 'N/D';
+      const sizes = ['B','KB','MB','GB'];
+      if (bytes === 0) return '0 B';
+      const i = Math.floor(Math.log(bytes) / Math.log(1024));
+      return (bytes / Math.pow(1024, i)).toFixed(2) + ' ' + sizes[i];
+    }
+
+    function updateStats(){
+      const natW = img.naturalWidth || lastNatural.w || 0;
+      const natH = img.naturalHeight || lastNatural.h || 0;
+      const rendW = img.offsetWidth;
+      const rendH = img.offsetHeight;
+      natSize.textContent = `Natural: ${natW}px × ${natH}px`;
+      renderSize.textContent = `Render: ${rendW}px × ${rendH}px`;
+      fileSize.textContent = `Archivo: ${bytesToSize(lastFileBytes)}`;
+      aspect.textContent = (natW && natH) ? `Ratio: ${ (natW / natH).toFixed(3) } (w/h)` : 'Ratio: N/D';
+      detailText.textContent = `object-fit: ${getComputedStyle(img).objectFit} — contenedor: ${preview.clientWidth}px × ${preview.clientHeight}px`;
+    }
+
+    // When image loads (natural size available)
+    img.addEventListener('load', () => {
+      lastNatural.w = img.naturalWidth;
+      lastNatural.h = img.naturalHeight;
+      // If lockRatio and user provided width but not height, set height to keep ratio
+      if (lockRatio.checked) {
+        const wVal = parseInt(cssWidth.value);
+        const hVal = parseInt(cssHeight.value);
+        if (!isNaN(wVal) && (isNaN(hVal) || hVal === 0)) {
+          cssHeight.value = Math.round(wVal * (lastNatural.h / lastNatural.w));
+        } else if (!isNaN(hVal) && (isNaN(wVal) || wVal === 0)) {
+          cssWidth.value = Math.round(hVal * (lastNatural.w / lastNatural.h));
+        }
+      }
+      applyStyles();
+      // small delay to ensure layout finalized
+      setTimeout(updateStats, 60);
+    });
+
+    // File input handler
+    fileInput.addEventListener('change', (e)=>{
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      lastFileBytes = f.size;
+      const reader = new FileReader();
+      reader.onload = function(ev){
+        img.src = ev.target.result;
+      }
+      reader.readAsDataURL(f);
+    });
+
+    // URL loader
+    function loadFromUrl(url){
+      if (!url) return;
+      // try to fetch HEAD to get file size (CORS may block; we handle gracefully)
+      lastFileBytes = null;
+      fetch(url, {method:'HEAD'}).then(resp => {
+        const len = resp.headers.get('content-length');
+        if (len) lastFileBytes = parseInt(len);
+      }).catch(()=>{/* ignore fetch errors due to CORS */})
+        .finally(()=> {
+          img.src = url;
+        });
+    }
+
+    loadUrl.addEventListener('click', ()=> loadFromUrl(urlInput.value.trim()));
+    urlInput.addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ loadFromUrl(urlInput.value.trim()); }});
+
+    // Apply css controls to image
+    function applyStyles(){
+      // Reset inline styles first
+      img.style.width = '';
+      img.style.height = '';
+      img.style.objectFit = fitSelect.value;
+
+      // pctWidth has precedence if set
+      const pct = parseFloat(pctWidth.value);
+      if (!isNaN(pct) && pct > 0 && pct <= 100){
+        // set width as percentage of container
+        img.style.width = pct + '%';
+        img.style.height = 'auto';
+      } else {
+        const w = parseInt(cssWidth.value);
+        const h = parseInt(cssHeight.value);
+        if (!isNaN(w) && w > 0) img.style.width = w + 'px';
+        else img.style.width = '';
+        if (!isNaN(h) && h > 0) img.style.height = h + 'px';
+        else img.style.height = '';
+      }
+
+      updateStats();
+    }
+
+    // Keep ratio if locking and user changes one dimension
+    cssWidth.addEventListener('input', ()=>{
+      if (lockRatio.checked && lastNatural.w && lastNatural.h){
+        const w = parseInt(cssWidth.value);
+        if (!isNaN(w)) {
+          cssHeight.value = Math.round(w * (lastNatural.h / lastNatural.w));
+        }
+      }
+      // clear pct when manual px adjustment
+      if (cssWidth.value) pctWidth.value = '';
+      applyStyles();
+    });
+
+    cssHeight.addEventListener('input', ()=>{
+      if (lockRatio.checked && lastNatural.w && lastNatural.h){
+        const h = parseInt(cssHeight.value);
+        if (!isNaN(h)) {
+          cssWidth.value = Math.round(h * (lastNatural.w / lastNatural.h));
+        }
+      }
+      if (cssHeight.value) pctWidth.value = '';
+      applyStyles();
+    });
+
+    pctWidth.addEventListener('input', ()=>{
+      // when pct set, clear pixel fields
+      if (pctWidth.value) {
+        cssWidth.value = '';
+        cssHeight.value = '';
+      }
+      applyStyles();
+    });
+
+    fitSelect.addEventListener('change', applyStyles);
+    lockRatio.addEventListener('change', ()=>{
+      if (lockRatio.checked && lastNatural.w && lastNatural.h){
+        // sync dimensions
+        const w = parseInt(cssWidth.value);
+        const h = parseInt(cssHeight.value);
+        if (!isNaN(w) && (isNaN(h) || h === 0)) cssHeight.value = Math.round(w * (lastNatural.h / lastNatural.w));
+        if (!isNaN(h) && (isNaN(w) || w === 0)) cssWidth.value = Math.round(h * (lastNatural.w / lastNatural.h));
+      }
+    });
+
+    // Reset
+    resetBtn.addEventListener('click', ()=>{
+      cssWidth.value = '';
+      cssHeight.value = '';
+      pctWidth.value = '';
+      fitSelect.value = 'contain';
+      lockRatio.checked = true;
+      lastFileBytes = lastFileBytes; // keep file info
+      applyStyles();
+    });
+
+    // Update render size on window resize (responsive)
+    window.addEventListener('resize', ()=>{
+      // small debounce
+      clearTimeout(window._dimTO);
+      window._dimTO = setTimeout(updateStats, 120);
+    });
+
+    // Initial placeholders
+    natSize.textContent = 'Natural: N/D';
+    renderSize.textContent = 'Render: N/D';
+    fileSize.textContent = 'Archivo: N/D';
+    aspect.textContent = 'Ratio: N/D';
+
+    // If user drags-and-drops image onto preview
+    preview.addEventListener('dragover', (e)=>{ e.preventDefault(); preview.style.borderStyle='solid'; });
+    preview.addEventListener('dragleave', (e)=>{ preview.style.borderStyle='dashed'; });
+    preview.addEventListener('drop', (e)=>{
+      e.preventDefault();
+      preview.style.borderStyle='dashed';
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f && f.type.startsWith('image/')) {
+        lastFileBytes = f.size;
+        const reader = new FileReader();
+        reader.onload = (ev)=> img.src = ev.target.result;
+        reader.readAsDataURL(f);
+      }
+    });
+
+    // Observe img size changes (in case CSS/parent changes)
+    const ro = new ResizeObserver(()=> updateStats());
+    ro.observe(preview);
+    ro.observe(img);
+  </script>
+  
+</body>
+<!-- Bloque para exportar imagen redimensionada -->
+<hr style="margin-top:20px;border:none;border-top:1px solid #eee">
+<div class="card" style="margin-top:20px">
+  <h1>Descargar imagen redimensionada</h1>
+  <div class="row" style="margin-top:10px">
+    <div style="flex:1">
+      <label>Formato</label>
+      <select id="formatSelect">
+        <option value="image/png">PNG</option>
+        <option value="image/jpeg">JPG</option>
+        <option value="image/webp">WEBP</option>
+      </select>
+    </div>
+    <div style="width:140px">
+      <label>Calidad (0–1)</label>
+      <input id="qualityInput" type="number" min="0" max="1" step="0.05" value="0.92">
+    </div>
+  </div>
+  <div style="margin-top:10px">
+    <button id="downloadBtn">Descargar Imagen</button>
+  </div>
+</div>
+
+<script>
+  const downloadBtn = document.getElementById('downloadBtn');
+  const formatSelect = document.getElementById('formatSelect');
+  const qualityInput = document.getElementById('qualityInput');
+
+  downloadBtn.addEventListener('click', () => {
+    if (!img.src) return alert('Primero carga una imagen.');
+    const w = img.offsetWidth;
+    const h = img.offsetHeight;
+
+    // Crear canvas temporal
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    // Dibujar imagen escalada
+    // Factor de escala para exportar más nítido
+    const scale = window.devicePixelRatio || 2;
+    canvas.width = w * scale;
+    canvas.height = h * scale;
+    ctx.scale(scale, scale);
+
+    ctx.drawImage(img, 0, 0, w, h);
+
+    const mime = formatSelect.value;
+    const quality = parseFloat(qualityInput.value) || 0.92;
+
+    canvas.toBlob(blob => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `imagen_redimensionada.${mime.split('/')[1]}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+    }, mime, quality);
+  });
+</script>
+
+</html>
